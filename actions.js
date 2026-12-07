@@ -1,11 +1,13 @@
 'use strict';
 
 /**
- * Bolívar Study & Focus Hub - Lógica modular V3
- * Incluye temporizador Pomodoro configurable, alerta Web Audio API y tareas académicas persistentes.
+ * Bolívar Study & Focus Hub - Lógica modular V4
+ * Temporizador Pomodoro configurable, Web Audio API, tareas persistentes, métricas diarias y tema Claro/Oscuro.
  */
 document.addEventListener('DOMContentLoaded', () => {
   const TASKS_STORAGE_KEY = 'bolivar_focus_hub_tasks_v1';
+  const STATS_STORAGE_KEY = 'bolivar_focus_hub_stats_v1';
+  const THEME_STORAGE_KEY = 'bolivar_focus_hub_theme_v1';
   const SUBJECTS = ['Math', 'Science', 'English', 'History', 'AI'];
 
   const MODE_CONFIG = {
@@ -28,11 +30,14 @@ document.addEventListener('DOMContentLoaded', () => {
     isCompleted: false,
     intervalId: null,
     completedSessions: 0,
+    studiedMinutesToday: 0,
+    theme: 'light',
     tasks: [],
     nextTaskId: 1,
   };
 
   const elements = {
+    themeToggle: document.getElementById('theme-toggle'),
     statusPill: document.getElementById('session-status'),
     timerDisplay: document.getElementById('timer-display'),
     progressTrack: document.getElementById('timer-progress-track'),
@@ -49,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
     taskList: document.getElementById('task-list'),
     tasksEmpty: document.getElementById('tasks-empty'),
     statSessions: document.getElementById('stat-sessions'),
+    statMinutes: document.getElementById('stat-minutes'),
     statTasksDone: document.getElementById('stat-tasks-done'),
     statTasksTotal: document.getElementById('stat-tasks-total'),
   };
@@ -154,10 +160,81 @@ document.addEventListener('DOMContentLoaded', () => {
     updateProgressUI();
   }
 
-  /** Actualiza los contadores del resumen de sesión. */
+  /** Devuelve la clave de fecha local actual en formato YYYY-MM-DD. */
+  function getTodayKey() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  /** Aplica el tema claro u oscuro en el documento y sincroniza el botón. */
+  function applyTheme(nextTheme) {
+    const theme = nextTheme === 'dark' ? 'dark' : 'light';
+    state.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    elements.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+    elements.themeToggle.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
+  }
+
+  /** Carga la preferencia de tema guardada en localStorage. */
+  function loadTheme() {
+    try {
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+    } catch (_error) {
+      applyTheme('light');
+    }
+  }
+
+  /** Alterna entre Modo Claro y Modo Oscuro y guarda la elección. */
+  function toggleTheme() {
+    const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(nextTheme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch (_error) {
+      // Ignora errores de acceso restringido a localStorage.
+    }
+  }
+
+  /** Guarda las estadísticas del día actual en localStorage. */
+  function saveDailyStats() {
+    try {
+      const payload = {
+        date: getTodayKey(),
+        sessions: state.completedSessions,
+        minutes: state.studiedMinutesToday,
+      };
+      window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_error) {
+      // Ignora errores de cuota o acceso restringido a localStorage.
+    }
+  }
+
+  /** Carga las estadísticas de estudio si corresponden a la fecha de hoy. */
+  function loadDailyStats() {
+    try {
+      const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+      if (!raw) return;
+
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.date !== getTodayKey()) return;
+
+      state.completedSessions = Number.isFinite(parsed.sessions) ? Math.max(0, parsed.sessions) : 0;
+      state.studiedMinutesToday = Number.isFinite(parsed.minutes) ? Math.max(0, parsed.minutes) : 0;
+    } catch (_error) {
+      state.completedSessions = 0;
+      state.studiedMinutesToday = 0;
+    }
+  }
+
+  /** Actualiza los contadores del resumen diario de estudio. */
   function updateStatsUI() {
     const completedTasks = state.tasks.filter((task) => task.completed).length;
     elements.statSessions.textContent = String(state.completedSessions);
+    elements.statMinutes.textContent = String(state.studiedMinutesToday);
     elements.statTasksDone.textContent = String(completedTasks);
     elements.statTasksTotal.textContent = String(state.tasks.length);
   }
@@ -252,13 +329,17 @@ document.addEventListener('DOMContentLoaded', () => {
     state.isRunning = false;
   }
 
-  /** Finaliza el conteo al llegar a 00:00, reproduce la alerta y actualiza estadísticas. */
+  /** Finaliza el conteo al llegar a 00:00, reproduce la alerta y actualiza estadísticas diarias. */
   function handleTimerComplete() {
     clearActiveInterval();
     state.isCompleted = true;
 
-    if (state.mode === 'focus') {
+    if (state.mode === 'focus' || state.mode === 'demo') {
       state.completedSessions += 1;
+      if (state.mode === 'focus') {
+        state.studiedMinutesToday += Math.round(state.totalDurationSeconds / 60);
+      }
+      saveDailyStats();
       updateStatsUI();
     }
 
@@ -387,6 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTasks();
   }
 
+  elements.themeToggle.addEventListener('click', toggleTheme);
   elements.startBtn.addEventListener('click', startTimer);
   elements.pauseBtn.addEventListener('click', pauseTimer);
   elements.resetBtn.addEventListener('click', resetTimer);
@@ -407,6 +489,8 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.taskInput.focus();
   });
 
+  loadTheme();
+  loadDailyStats();
   loadTasks();
   updateTimerUI();
   renderTasks();

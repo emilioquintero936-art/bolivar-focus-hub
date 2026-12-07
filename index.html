@@ -13,14 +13,19 @@
   <header class="hub-header">
     <div class="header-content">
       <div class="brand">
-        <span class="brand-badge" aria-hidden="true">V3</span>
+        <span class="brand-badge" aria-hidden="true">V4</span>
         <div>
           <h1>Bolívar Study &amp; Focus Hub</h1>
           <p class="subtitle">Espacio modular para concentración, metas y seguimiento de estudio</p>
         </div>
       </div>
-      <div class="status-pill" id="session-status" aria-live="polite">
-        Listo para enfocar
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+          Modo oscuro
+        </button>
+        <div class="status-pill" id="session-status" aria-live="polite">
+          Listo para enfocar
+        </div>
       </div>
     </div>
   </header>
@@ -98,13 +103,17 @@
 
     <section class="card stats-card" id="focus-stats" aria-labelledby="stats-heading">
       <div class="card-header">
-        <h2 id="stats-heading">Resumen de Sesión</h2>
+        <h2 id="stats-heading">Resumen de Estudio Hoy</h2>
       </div>
 
       <div class="stats-grid">
         <div class="stat-box">
           <span class="stat-value" id="stat-sessions">0</span>
-          <span class="stat-label">Bloques completados</span>
+          <span class="stat-label">Sesiones completadas hoy</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="stat-minutes">0</span>
+          <span class="stat-label">Minutos estudiados hoy</span>
         </div>
         <div class="stat-box">
           <span class="stat-value" id="stat-tasks-done">0</span>
@@ -119,7 +128,7 @@
   </main>
 
   <footer class="hub-footer">
-    <p>Bolívar Study &amp; Focus Hub &middot; Gestor Académico V3</p>
+    <p>Bolívar Study &amp; Focus Hub &middot; Estadísticas y Tema V4</p>
   </footer>
 </body>
 
