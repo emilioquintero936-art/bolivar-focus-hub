@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bolívar Study &amp; Focus Hub</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="actions.js" defer></script>
+</head>
+<body>
+  <header class="hub-header">
+    <div class="header-content">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">V1</span>
+        <div>
+          <h1>Bolívar Study &amp; Focus Hub</h1>
+          <p class="subtitle">Espacio modular para concentración, metas y seguimiento de estudio</p>
+        </div>
+      </div>
+      <div class="status-pill" id="session-status" aria-live="polite">
+        Listo para enfocar
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-grid">
+    <section class="card timer-card" id="focus-timer" aria-labelledby="timer-heading">
+      <div class="card-header">
+        <h2 id="timer-heading">Temporizador de Enfoque</h2>
+        <div class="mode-switch" role="group" aria-label="Modo del temporizador">
+          <button type="button" class="mode-btn is-active" data-mode="focus">Enfoque (25m)</button>
+          <button type="button" class="mode-btn" data-mode="break">Descanso (5m)</button>
+        </div>
+      </div>
+
+      <div class="timer-display-wrap">
+        <time class="timer-display" id="timer-display" aria-live="polite">25:00</time>
+      </div>
+
+      <div class="timer-controls">
+        <button type="button" class="btn btn-primary" id="btn-start">Iniciar</button>
+        <button type="button" class="btn btn-secondary" id="btn-pause" disabled>Pausar</button>
+        <button type="button" class="btn btn-ghost" id="btn-reset">Reiniciar</button>
+      </div>
+    </section>
+
+    <section class="card tasks-card" id="study-tasks" aria-labelledby="tasks-heading">
+      <div class="card-header">
+        <h2 id="tasks-heading">Tareas de Estudio</h2>
+      </div>
+
+      <form class="task-form" id="task-form">
+        <label class="sr-only" for="task-input">Nueva tarea de estudio</label>
+        <input
+          type="text"
+          id="task-input"
+          class="task-input"
+          placeholder="Ej. Repasar capítulo 3 de cálculo..."
+          maxlength="120"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="btn btn-primary">Agregar</button>
+      </form>
+
+      <p class="tasks-empty" id="tasks-empty">
+        Aún no hay tareas registradas para esta sesión.
+      </p>
+      <ul class="task-list" id="task-list" aria-label="Lista de tareas de estudio"></ul>
+    </section>
+
+    <section class="card stats-card" id="focus-stats" aria-labelledby="stats-heading">
+      <div class="card-header">
+        <h2 id="stats-heading">Resumen de Sesión</h2>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-value" id="stat-sessions">0</span>
+          <span class="stat-label">Bloques completados</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="stat-tasks-done">0</span>
+          <span class="stat-label">Tareas completadas</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="stat-tasks-total">0</span>
+          <span class="stat-label">Tareas totales</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="hub-footer">
+    <p>Bolívar Study &amp; Focus Hub &middot; Arquitectura Base V1</p>
+  </footer>
+</body>
+</html>
