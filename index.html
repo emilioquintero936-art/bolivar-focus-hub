@@ -13,7 +13,7 @@
   <header class="hub-header">
     <div class="header-content">
       <div class="brand">
-        <span class="brand-badge" aria-hidden="true">V2</span>
+        <span class="brand-badge" aria-hidden="true">V3</span>
         <div>
           <h1>Bolívar Study &amp; Focus Hub</h1>
           <p class="subtitle">Espacio modular para concentración, metas y seguimiento de estudio</p>
@@ -72,20 +72,28 @@
 
     <section class="card tasks-card" id="study-tasks" aria-labelledby="tasks-heading">
       <div class="card-header">
-        <h2 id="tasks-heading">Tareas de Estudio</h2>
+        <h2 id="tasks-heading">Lista de Tareas Académicas</h2>
       </div>
 
       <form class="task-form" id="task-form">
-        <label class="sr-only" for="task-input">Nueva tarea de estudio</label>
-        <input type="text" id="task-input" class="task-input" placeholder="Ej. Repasar capítulo 3 de cálculo..."
+        <label class="sr-only" for="task-input">Nueva tarea académica</label>
+        <input type="text" id="task-input" class="task-input" placeholder="Ej. Resolver guía de álgebra..."
           maxlength="120" autocomplete="off" required />
+        <label class="sr-only" for="task-subject">Materia de la tarea</label>
+        <select id="task-subject" class="task-select" aria-label="Materia">
+          <option value="Math">Math</option>
+          <option value="Science">Science</option>
+          <option value="English">English</option>
+          <option value="History">History</option>
+          <option value="AI">AI</option>
+        </select>
         <button type="submit" class="btn btn-primary">Agregar</button>
       </form>
 
       <p class="tasks-empty" id="tasks-empty">
         Aún no hay tareas registradas para esta sesión.
       </p>
-      <ul class="task-list" id="task-list" aria-label="Lista de tareas de estudio"></ul>
+      <ul class="task-list" id="task-list" aria-label="Lista de tareas académicas"></ul>
     </section>
 
     <section class="card stats-card" id="focus-stats" aria-labelledby="stats-heading">
@@ -111,7 +119,7 @@
   </main>
 
   <footer class="hub-footer">
-    <p>Bolívar Study &amp; Focus Hub &middot; Temporizador Pomodoro V2</p>
+    <p>Bolívar Study &amp; Focus Hub &middot; Gestor Académico V3</p>
   </footer>
 </body>
 

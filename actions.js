@@ -1,10 +1,13 @@
 'use strict';
 
 /**
- * Bolívar Study & Focus Hub - Lógica modular V2
- * Incluye temporizador Pomodoro configurable, barra de progreso y alerta Web Audio API.
+ * Bolívar Study & Focus Hub - Lógica modular V3
+ * Incluye temporizador Pomodoro configurable, alerta Web Audio API y tareas académicas persistentes.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  const TASKS_STORAGE_KEY = 'bolivar_focus_hub_tasks_v1';
+  const SUBJECTS = ['Math', 'Science', 'English', 'History', 'AI'];
+
   const MODE_CONFIG = {
     focus: { label: 'Enfoque Profundo', defaultMinutes: 25, maxMinutes: 120, isFixedSeconds: false },
     'short-break': { label: 'Descanso Corto', defaultMinutes: 5, maxMinutes: 60, isFixedSeconds: false },
@@ -42,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     configInputs: document.querySelectorAll('[data-config-mode]'),
     taskForm: document.getElementById('task-form'),
     taskInput: document.getElementById('task-input'),
+    taskSubject: document.getElementById('task-subject'),
     taskList: document.getElementById('task-list'),
     tasksEmpty: document.getElementById('tasks-empty'),
     statSessions: document.getElementById('stat-sessions'),
@@ -158,7 +162,47 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.statTasksTotal.textContent = String(state.tasks.length);
   }
 
-  /** Renderiza la lista de tareas de estudio usando nodos seguros. */
+  /** Guarda la lista de tareas actual en localStorage de forma segura. */
+  function saveTasks() {
+    try {
+      window.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(state.tasks));
+    } catch (_error) {
+      // Ignora errores de cuota o acceso restringido a localStorage.
+    }
+  }
+
+  /** Carga las tareas persistidas desde localStorage y sincroniza nextTaskId. */
+  function loadTasks() {
+    try {
+      const raw = window.localStorage.getItem(TASKS_STORAGE_KEY);
+      if (!raw) return;
+
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+
+      let maxId = 0;
+      state.tasks = parsed
+        .filter((item) => item && typeof item.text === 'string' && item.text.trim().length > 0)
+        .map((item, index) => {
+          const id = Number.isInteger(item.id) && item.id > 0 ? item.id : index + 1;
+          if (id > maxId) maxId = id;
+          const subject = SUBJECTS.includes(item.subject) ? item.subject : SUBJECTS[0];
+          return {
+            id,
+            text: item.text.trim(),
+            subject,
+            completed: Boolean(item.completed),
+          };
+        });
+
+      state.nextTaskId = maxId + 1;
+    } catch (_error) {
+      state.tasks = [];
+      state.nextTaskId = 1;
+    }
+  }
+
+  /** Renderiza la lista de tareas académicas usando nodos seguros. */
   function renderTasks() {
     elements.taskList.replaceChildren();
     elements.tasksEmpty.classList.toggle('is-hidden', state.tasks.length > 0);
@@ -175,6 +219,11 @@ document.addEventListener('DOMContentLoaded', () => {
       checkbox.checked = task.completed;
       checkbox.addEventListener('change', () => toggleTask(task.id));
 
+      const subject = SUBJECTS.includes(task.subject) ? task.subject : SUBJECTS[0];
+      const badge = document.createElement('span');
+      badge.className = `subject-badge subject-${subject.toLowerCase()}`;
+      badge.textContent = subject;
+
       const span = document.createElement('span');
       span.className = 'task-text';
       span.textContent = task.text;
@@ -186,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
       deleteBtn.setAttribute('aria-label', `Eliminar tarea ${task.text}`);
       deleteBtn.addEventListener('click', () => deleteTask(task.id));
 
-      label.append(checkbox, span);
+      label.append(checkbox, badge, span);
       li.append(label, deleteBtn);
       elements.taskList.appendChild(li);
     });
@@ -305,31 +354,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  /** Agrega una nueva tarea de estudio. */
-  function addTask(rawText) {
+  /** Agrega una nueva tarea académica con su materia y la guarda en localStorage. */
+  function addTask(rawText, rawSubject) {
     const text = rawText.trim();
     if (!text) return;
 
+    const subject = SUBJECTS.includes(rawSubject) ? rawSubject : SUBJECTS[0];
     state.tasks.push({
       id: state.nextTaskId++,
       text,
+      subject,
       completed: false,
     });
 
+    saveTasks();
     renderTasks();
   }
 
-  /** Alterna el estado completado de una tarea por id. */
+  /** Alterna el estado completado de una tarea por id y persiste el cambio. */
   function toggleTask(taskId) {
     const target = state.tasks.find((task) => task.id === taskId);
     if (!target) return;
     target.completed = !target.completed;
+    saveTasks();
     renderTasks();
   }
 
-  /** Elimina una tarea por id. */
+  /** Elimina una tarea por id y persiste el cambio. */
   function deleteTask(taskId) {
     state.tasks = state.tasks.filter((task) => task.id !== taskId);
+    saveTasks();
     renderTasks();
   }
 
@@ -348,11 +402,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   elements.taskForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    addTask(elements.taskInput.value);
+    addTask(elements.taskInput.value, elements.taskSubject.value);
     elements.taskInput.value = '';
     elements.taskInput.focus();
   });
 
+  loadTasks();
   updateTimerUI();
   renderTasks();
 });
