@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,11 +8,12 @@
   <link rel="stylesheet" href="style.css" />
   <script src="actions.js" defer></script>
 </head>
+
 <body>
   <header class="hub-header">
     <div class="header-content">
       <div class="brand">
-        <span class="brand-badge" aria-hidden="true">V1</span>
+        <span class="brand-badge" aria-hidden="true">V2</span>
         <div>
           <h1>Bolívar Study &amp; Focus Hub</h1>
           <p class="subtitle">Espacio modular para concentración, metas y seguimiento de estudio</p>
@@ -28,19 +30,43 @@
       <div class="card-header">
         <h2 id="timer-heading">Temporizador de Enfoque</h2>
         <div class="mode-switch" role="group" aria-label="Modo del temporizador">
-          <button type="button" class="mode-btn is-active" data-mode="focus">Enfoque (25m)</button>
-          <button type="button" class="mode-btn" data-mode="break">Descanso (5m)</button>
+          <button type="button" class="mode-btn is-active" data-mode="focus">Enfoque Profundo</button>
+          <button type="button" class="mode-btn" data-mode="short-break">Descanso Corto</button>
+          <button type="button" class="mode-btn" data-mode="long-break">Descanso Largo</button>
+          <button type="button" class="mode-btn mode-btn-demo" data-mode="demo">Demo Rápida (10s)</button>
         </div>
       </div>
 
       <div class="timer-display-wrap">
         <time class="timer-display" id="timer-display" aria-live="polite">25:00</time>
+        <div class="progress-wrapper">
+          <div class="progress-track" id="timer-progress-track" role="progressbar"
+            aria-label="Progreso del bloque actual" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="timer-progress-fill"></div>
+          </div>
+          <span class="progress-label" id="timer-progress-label">0% completado</span>
+        </div>
       </div>
 
       <div class="timer-controls">
         <button type="button" class="btn btn-primary" id="btn-start">Iniciar</button>
         <button type="button" class="btn btn-secondary" id="btn-pause" disabled>Pausar</button>
         <button type="button" class="btn btn-ghost" id="btn-reset">Reiniciar</button>
+      </div>
+
+      <div class="timer-config" id="timer-config" aria-label="Configuración de duración en minutos">
+        <label class="config-field">
+          <span>Enfoque (min)</span>
+          <input type="number" id="config-focus" data-config-mode="focus" min="1" max="120" value="25" />
+        </label>
+        <label class="config-field">
+          <span>Descanso corto (min)</span>
+          <input type="number" id="config-short-break" data-config-mode="short-break" min="1" max="60" value="5" />
+        </label>
+        <label class="config-field">
+          <span>Descanso largo (min)</span>
+          <input type="number" id="config-long-break" data-config-mode="long-break" min="1" max="90" value="15" />
+        </label>
       </div>
     </section>
 
@@ -51,15 +77,8 @@
 
       <form class="task-form" id="task-form">
         <label class="sr-only" for="task-input">Nueva tarea de estudio</label>
-        <input
-          type="text"
-          id="task-input"
-          class="task-input"
-          placeholder="Ej. Repasar capítulo 3 de cálculo..."
-          maxlength="120"
-          autocomplete="off"
-          required
-        />
+        <input type="text" id="task-input" class="task-input" placeholder="Ej. Repasar capítulo 3 de cálculo..."
+          maxlength="120" autocomplete="off" required />
         <button type="submit" class="btn btn-primary">Agregar</button>
       </form>
 
@@ -92,7 +111,8 @@
   </main>
 
   <footer class="hub-footer">
-    <p>Bolívar Study &amp; Focus Hub &middot; Arquitectura Base V1</p>
+    <p>Bolívar Study &amp; Focus Hub &middot; Temporizador Pomodoro V2</p>
   </footer>
 </body>
+
 </html>

@@ -1,18 +1,28 @@
 'use strict';
 
 /**
- * Bolívar Study & Focus Hub - Lógica modular V1
+ * Bolívar Study & Focus Hub - Lógica modular V2
+ * Incluye temporizador Pomodoro configurable, barra de progreso y alerta Web Audio API.
  */
 document.addEventListener('DOMContentLoaded', () => {
-  const MODES = {
-    focus: { label: 'Enfoque activo', durationSeconds: 25 * 60 },
-    break: { label: 'Descanso activo', durationSeconds: 5 * 60 },
+  const MODE_CONFIG = {
+    focus: { label: 'Enfoque Profundo', defaultMinutes: 25, maxMinutes: 120, isFixedSeconds: false },
+    'short-break': { label: 'Descanso Corto', defaultMinutes: 5, maxMinutes: 60, isFixedSeconds: false },
+    'long-break': { label: 'Descanso Largo', defaultMinutes: 15, maxMinutes: 90, isFixedSeconds: false },
+    demo: { label: 'Demo Rápida (10s)', fixedSeconds: 10, isFixedSeconds: true },
   };
 
   const state = {
     mode: 'focus',
-    secondsRemaining: MODES.focus.durationSeconds,
+    durationsMinutes: {
+      focus: MODE_CONFIG.focus.defaultMinutes,
+      'short-break': MODE_CONFIG['short-break'].defaultMinutes,
+      'long-break': MODE_CONFIG['long-break'].defaultMinutes,
+    },
+    totalDurationSeconds: MODE_CONFIG.focus.defaultMinutes * 60,
+    secondsRemaining: MODE_CONFIG.focus.defaultMinutes * 60,
     isRunning: false,
+    isCompleted: false,
     intervalId: null,
     completedSessions: 0,
     tasks: [],
@@ -22,10 +32,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const elements = {
     statusPill: document.getElementById('session-status'),
     timerDisplay: document.getElementById('timer-display'),
+    progressTrack: document.getElementById('timer-progress-track'),
+    progressFill: document.getElementById('timer-progress-fill'),
+    progressLabel: document.getElementById('timer-progress-label'),
     startBtn: document.getElementById('btn-start'),
     pauseBtn: document.getElementById('btn-pause'),
     resetBtn: document.getElementById('btn-reset'),
     modeButtons: document.querySelectorAll('.mode-btn'),
+    configInputs: document.querySelectorAll('[data-config-mode]'),
     taskForm: document.getElementById('task-form'),
     taskInput: document.getElementById('task-input'),
     taskList: document.getElementById('task-list'),
@@ -35,6 +49,64 @@ document.addEventListener('DOMContentLoaded', () => {
     statTasksTotal: document.getElementById('stat-tasks-total'),
   };
 
+  let audioCtx = null;
+
+  /** Inicializa o reanuda el contexto de Web Audio API tras interacción del usuario. */
+  function unlockAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  /** Genera una alerta sonora armónica mediante Web Audio API al finalizar un bloque. */
+  function playCompletionAlert() {
+    try {
+      const ctx = unlockAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+
+      notes.forEach((frequency, index) => {
+        const startTime = now + index * 0.16;
+        const duration = index === notes.length - 1 ? 0.45 : 0.22;
+
+        const oscillator = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, startTime);
+
+        gainNode.gain.setValueAtTime(0.0001, startTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.22, startTime + 0.02);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.02);
+      });
+    } catch (_error) {
+      // Silencia fallos si el navegador restringe Web Audio API en el entorno actual.
+    }
+  }
+
+  /** Devuelve la duración total en segundos configurada para un modo. */
+  function getModeDurationSeconds(modeKey) {
+    const config = MODE_CONFIG[modeKey];
+    if (!config) return 25 * 60;
+    if (config.isFixedSeconds) return config.fixedSeconds;
+    return state.durationsMinutes[modeKey] * 60;
+  }
+
   /** Formatea segundos totales como MM:SS. */
   function formatTime(totalSeconds) {
     const minutes = Math.floor(totalSeconds / 60);
@@ -42,7 +114,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
 
-  /** Sincroniza el reloj, estado de botones y título de la pestaña. */
+  /** Actualiza el ancho, porcentaje y atributos ARIA de la barra de progreso. */
+  function updateProgressUI() {
+    const total = Math.max(1, state.totalDurationSeconds);
+    const elapsed = Math.max(0, total - state.secondsRemaining);
+    const percent = Math.min(100, Math.round((elapsed / total) * 100));
+
+    elements.progressFill.style.width = `${percent}%`;
+    elements.progressFill.classList.toggle('is-complete', state.isCompleted);
+    elements.progressTrack.setAttribute('aria-valuenow', String(percent));
+    elements.progressLabel.textContent = `${percent}% completado`;
+  }
+
+  /** Sincroniza el reloj, barra de progreso, estado de botones y título de la pestaña. */
   function updateTimerUI() {
     const formatted = formatTime(state.secondsRemaining);
     elements.timerDisplay.textContent = formatted;
@@ -50,15 +134,20 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.pauseBtn.disabled = !state.isRunning;
 
     if (state.isRunning) {
-      elements.statusPill.textContent = MODES[state.mode].label;
+      elements.statusPill.textContent = `${MODE_CONFIG[state.mode].label} activo`;
       document.title = `${formatted} · Bolívar Study & Focus Hub`;
+    } else if (state.isCompleted) {
+      elements.statusPill.textContent = 'Bloque finalizado';
+      document.title = '¡Tiempo finalizado! · Bolívar Study & Focus Hub';
+    } else if (state.secondsRemaining < state.totalDurationSeconds) {
+      elements.statusPill.textContent = 'En pausa';
+      document.title = 'Bolívar Study & Focus Hub';
     } else {
-      elements.statusPill.textContent =
-        state.secondsRemaining === MODES[state.mode].durationSeconds
-          ? 'Listo para enfocar'
-          : 'En pausa';
+      elements.statusPill.textContent = 'Listo para enfocar';
       document.title = 'Bolívar Study & Focus Hub';
     }
+
+    updateProgressUI();
   }
 
   /** Actualiza los contadores del resumen de sesión. */
@@ -114,26 +203,43 @@ document.addEventListener('DOMContentLoaded', () => {
     state.isRunning = false;
   }
 
+  /** Finaliza el conteo al llegar a 00:00, reproduce la alerta y actualiza estadísticas. */
+  function handleTimerComplete() {
+    clearActiveInterval();
+    state.isCompleted = true;
+
+    if (state.mode === 'focus') {
+      state.completedSessions += 1;
+      updateStatsUI();
+    }
+
+    updateTimerUI();
+    playCompletionAlert();
+  }
+
   /** Inicia la cuenta regresiva del temporizador. */
   function startTimer() {
     if (state.isRunning) return;
+
+    unlockAudioContext();
+
+    if (state.secondsRemaining <= 0) {
+      state.totalDurationSeconds = getModeDurationSeconds(state.mode);
+      state.secondsRemaining = state.totalDurationSeconds;
+    }
+
+    state.isCompleted = false;
     state.isRunning = true;
 
     state.intervalId = window.setInterval(() => {
-      if (state.secondsRemaining > 0) {
+      if (state.secondsRemaining > 1) {
         state.secondsRemaining -= 1;
         updateTimerUI();
         return;
       }
 
-      clearActiveInterval();
-      if (state.mode === 'focus') {
-        state.completedSessions += 1;
-        updateStatsUI();
-      }
-      state.secondsRemaining = MODES[state.mode].durationSeconds;
-      updateTimerUI();
-      elements.statusPill.textContent = 'Bloque finalizado';
+      state.secondsRemaining = 0;
+      handleTimerComplete();
     }, 1000);
 
     updateTimerUI();
@@ -146,25 +252,57 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTimerUI();
   }
 
-  /** Reinicia el temporizador al tiempo base del modo actual. */
+  /** Reinicia el temporizador al tiempo configurado del modo actual. */
   function resetTimer() {
     clearActiveInterval();
-    state.secondsRemaining = MODES[state.mode].durationSeconds;
+    state.isCompleted = false;
+    state.totalDurationSeconds = getModeDurationSeconds(state.mode);
+    state.secondsRemaining = state.totalDurationSeconds;
     updateTimerUI();
   }
 
-  /** Cambia entre modo Enfoque y modo Descanso. */
+  /** Cambia el modo activo del temporizador. */
   function switchMode(nextMode) {
-    if (!MODES[nextMode] || nextMode === state.mode) return;
+    if (!MODE_CONFIG[nextMode] || nextMode === state.mode) return;
     clearActiveInterval();
     state.mode = nextMode;
-    state.secondsRemaining = MODES[nextMode].durationSeconds;
+    state.isCompleted = false;
+    state.totalDurationSeconds = getModeDurationSeconds(nextMode);
+    state.secondsRemaining = state.totalDurationSeconds;
 
     elements.modeButtons.forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.mode === nextMode);
     });
 
     updateTimerUI();
+  }
+
+  /** Aplica cambios de duración en minutos desde los controles de configuración. */
+  function handleConfigChange(inputEl, normalizeValue) {
+    const modeKey = inputEl.dataset.configMode;
+    const config = MODE_CONFIG[modeKey];
+    if (!config || config.isFixedSeconds) return;
+
+    const parsed = Number.parseInt(inputEl.value, 10);
+    if (Number.isNaN(parsed)) {
+      if (normalizeValue) {
+        inputEl.value = String(state.durationsMinutes[modeKey]);
+      }
+      return;
+    }
+
+    const clamped = Math.min(config.maxMinutes, Math.max(1, parsed));
+    if (normalizeValue) {
+      inputEl.value = String(clamped);
+    }
+    state.durationsMinutes[modeKey] = clamped;
+
+    if (!state.isRunning && state.mode === modeKey) {
+      state.isCompleted = false;
+      state.totalDurationSeconds = clamped * 60;
+      state.secondsRemaining = state.totalDurationSeconds;
+      updateTimerUI();
+    }
   }
 
   /** Agrega una nueva tarea de estudio. */
@@ -201,6 +339,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   elements.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+  });
+
+  elements.configInputs.forEach((inputEl) => {
+    inputEl.addEventListener('input', () => handleConfigChange(inputEl, false));
+    inputEl.addEventListener('change', () => handleConfigChange(inputEl, true));
   });
 
   elements.taskForm.addEventListener('submit', (event) => {
